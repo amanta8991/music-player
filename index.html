@@ -1,0 +1,832 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Raagam — Music</title>
+<script crossorigin src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+<script crossorigin src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+<script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Sora:wght@700;800&display=swap" rel="stylesheet">
+<style>
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+:root {
+  --green: #1DB954;
+  --green-dark: #158a3e;
+  --green-soft: rgba(29,185,84,.12);
+  --black: #000000;
+  --bg: #0A0A0A;
+  --surface: #111111;
+  --surface2: #1A1A1A;
+  --surface3: #222222;
+  --border: #282828;
+  --text: #FFFFFF;
+  --text2: #B3B3B3;
+  --text3: #727272;
+  --sidebar: 220px;
+  --bar: 88px;
+}
+
+body { margin:0; font-family:'Inter',sans-serif; background:var(--bg); color:var(--text); height:100vh; height:100dvh; }
+button, input { font-family:inherit; }
+img { display:block; object-fit:cover; }
+* { box-sizing:border-box; }
+
+/* ─── SCROLLBAR ─── */
+::-webkit-scrollbar { width:6px; }
+::-webkit-scrollbar-track { background:transparent; }
+::-webkit-scrollbar-thumb { background:var(--border); border-radius:3px; }
+
+/* ─── ROOT LAYOUT ─── */
+.root {
+  display:grid;
+  grid-template-columns: var(--sidebar) 1fr;
+  grid-template-rows: 1fr var(--bar);
+  height:100vh;
+  height:100dvh;
+  overflow:hidden;
+  position:fixed;
+  inset:0;
+}
+@media(max-width:900px) {
+  .root { grid-template-columns:1fr; }
+  .sidebar { display:none; }
+}
+
+/* ─── SIDEBAR ─── */
+.sidebar {
+  background:var(--black);
+  grid-row:1 / 3;
+  display:flex; flex-direction:column;
+  overflow:hidden;
+  border-right:1px solid var(--border);
+  min-height:0;
+}
+.sb-top { padding:24px 20px 0; }
+.sb-logo { display:flex; align-items:center; gap:10px; margin-bottom:28px; }
+.sb-logo-icon {
+  width:34px; height:34px; border-radius:10px;
+  background:var(--green);
+  display:flex; align-items:center; justify-content:center;
+  font-size:16px; flex-shrink:0;
+}
+.sb-logo-name { font-family:'Sora',sans-serif; font-size:17px; font-weight:800; color:var(--text); }
+
+.sb-nav { list-style:none; margin-bottom:28px; }
+.sb-nav li button {
+  width:100%; display:flex; align-items:center; gap:14px;
+  padding:10px 12px; border-radius:8px; border:none; background:none;
+  color:var(--text2); font-size:13px; font-weight:600;
+  cursor:pointer; text-align:left;
+  transition:color .15s, background .15s;
+}
+.sb-nav li button:hover { color:var(--text); background:var(--surface2); }
+.sb-nav li button.active { color:var(--text); background:var(--surface2); }
+.sb-nav li button.active .sb-nav-dot { background:var(--green); }
+.sb-nav-dot { width:3px; height:3px; border-radius:50%; background:transparent; flex-shrink:0; transition:background .15s; }
+
+.sb-divider { height:1px; background:var(--border); margin:0 20px 18px; }
+
+.sb-playlists { padding:0 12px; flex:1; overflow-y:auto; }
+.sb-pl-label { font-size:10px; font-weight:700; text-transform:uppercase; letter-spacing:.1em; color:var(--text3); padding:4px 8px 10px; }
+.sb-pl-item {
+  display:flex; align-items:center; gap:12px;
+  padding:8px 8px; border-radius:6px; cursor:pointer;
+  border:none; background:none; width:100%; text-align:left;
+  transition:background .15s;
+}
+.sb-pl-item:hover { background:var(--surface2); }
+.sb-pl-thumb {
+  width:40px; height:40px; border-radius:6px; flex-shrink:0;
+  display:flex; align-items:center; justify-content:center; font-size:18px;
+}
+.sb-pl-info h4 { font-size:13px; font-weight:600; color:var(--text); margin-bottom:2px; }
+.sb-pl-info p { font-size:11px; color:var(--text2); }
+
+/* ─── MAIN ─── */
+.main {
+  overflow-y:auto;
+  overflow-x:hidden;
+  min-height:0;
+  height:100%;
+  -webkit-overflow-scrolling:touch;
+}
+.main .page { padding-bottom:24px; }
+
+/* ─── TOP BAR ─── */
+.topbar {
+  position:sticky; top:0; z-index:20;
+  display:flex; justify-content:space-between; align-items:center;
+  padding:16px 28px;
+  background:var(--bg);
+  border-bottom:1px solid var(--border);
+}
+@media(max-width:640px) { .topbar { padding:14px 16px; } }
+.topbar-title { font-family:'Sora',sans-serif; font-size:22px; font-weight:800; }
+@media(max-width:640px) { .topbar-title { font-size:18px; } }
+.search-wrap { position:relative; }
+.search-icon { position:absolute; left:12px; top:50%; transform:translateY(-50%); font-size:13px; color:var(--text3); }
+.search-input {
+  background:var(--surface2); border:1px solid var(--border);
+  border-radius:100px; padding:9px 16px 9px 34px;
+  font-size:13px; color:var(--text); outline:none;
+  width:200px; transition:width .2s, border-color .2s;
+}
+.search-input::placeholder { color:var(--text3); }
+.search-input:focus { width:260px; border-color:var(--green); }
+@media(max-width:640px) { .search-input { width:130px; } .search-input:focus { width:160px; } }
+
+/* ─── HERO ─── */
+.hero {
+  margin:0 24px 28px;
+  border-radius:16px; overflow:hidden; position:relative;
+  height:210px; cursor:pointer;
+  background:linear-gradient(135deg, #0d3320, #1a5c38);
+}
+@media(max-width:640px) { .hero { margin:0 14px 20px; height:160px; } }
+.hero-bg {
+  position:absolute; inset:0;
+  background:linear-gradient(135deg,#0d3d1e 0%,#1a6b32 50%,#0a2a14 100%);
+}
+.hero-content { position:relative; z-index:1; padding:28px; height:100%; display:flex; flex-direction:column; justify-content:flex-end; }
+.hero-tag { font-size:10px; font-weight:700; text-transform:uppercase; letter-spacing:.12em; color:var(--green); margin-bottom:8px; }
+.hero-title { font-family:'Sora',sans-serif; font-size:clamp(18px,3vw,26px); font-weight:800; margin-bottom:6px; }
+.hero-sub { font-size:13px; color:rgba(255,255,255,.7); margin-bottom:16px; }
+.hero-play {
+  display:inline-flex; align-items:center; gap:8px;
+  background:var(--green); color:#000; border:none;
+  padding:10px 22px; border-radius:100px;
+  font-size:13px; font-weight:700; cursor:pointer;
+  width:fit-content; transition:transform .15s, background .15s;
+}
+.hero-play:hover { transform:scale(1.04); background:#1ed760; }
+
+/* ─── SECTION ─── */
+.section { padding:0 24px 28px; }
+@media(max-width:640px) { .section { padding:0 14px 22px; } }
+.section-head { display:flex; justify-content:space-between; align-items:center; margin-bottom:16px; }
+.section-title { font-size:16px; font-weight:700; }
+.section-see { font-size:12px; font-weight:700; color:var(--text3); background:none; border:none; cursor:pointer; transition:color .15s; }
+.section-see:hover { color:var(--text); }
+
+/* ─── TRACK CARDS ─── */
+.cards { display:grid; grid-template-columns:repeat(auto-fill,minmax(150px,1fr)); gap:14px; }
+@media(max-width:640px) { .cards { grid-template-columns:repeat(2,1fr); gap:10px; } }
+
+.tcard {
+  background:var(--surface); border-radius:10px; padding:14px;
+  cursor:pointer; transition:background .2s, transform .18s;
+  position:relative;
+}
+.tcard:hover { background:var(--surface3); transform:translateY(-3px); }
+.tcard.playing { background:var(--surface2); outline:2px solid var(--green); }
+
+.tcard-img {
+  width:100%; aspect-ratio:1; border-radius:8px; margin-bottom:12px;
+  overflow:hidden; position:relative;
+  display:flex; align-items:center; justify-content:center;
+  font-size:36px; font-weight:700;
+}
+.tcard-img img { width:100%; height:100%; }
+.tcard-overlay {
+  position:absolute; inset:0; border-radius:8px;
+  background:rgba(0,0,0,.5); opacity:0;
+  display:flex; align-items:center; justify-content:center;
+  transition:opacity .2s;
+}
+.tcard:hover .tcard-overlay, .tcard.playing .tcard-overlay { opacity:1; }
+.tcard-play-btn {
+  width:44px; height:44px; border-radius:50%;
+  background:var(--green); border:none; color:#000;
+  font-size:16px; cursor:pointer; display:flex; align-items:center; justify-content:center;
+  transform:translateY(6px); transition:transform .2s;
+  box-shadow:0 6px 20px rgba(0,0,0,.4);
+}
+.tcard:hover .tcard-play-btn, .tcard.playing .tcard-play-btn { transform:translateY(0); }
+.tcard-name { font-size:13px; font-weight:600; margin-bottom:4px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.tcard-artist { font-size:11px; color:var(--text2); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.tcard-badge { display:inline-block; font-size:9px; font-weight:700; text-transform:uppercase; letter-spacing:.05em; padding:2px 7px; border-radius:100px; margin-top:6px; }
+.badge-ml { background:rgba(29,185,84,.15); color:var(--green); }
+.badge-ta { background:rgba(255,180,50,.12); color:#FFB432; }
+
+/* ─── TRACK LIST ─── */
+.tlist-head {
+  display:grid; grid-template-columns:32px 1fr 52px 36px;
+  gap:8px; padding:8px 12px;
+  font-size:11px; font-weight:700; text-transform:uppercase;
+  letter-spacing:.06em; color:var(--text3);
+  border-bottom:1px solid var(--border); margin-bottom:4px;
+}
+@media(max-width:640px) { .tlist-head { grid-template-columns:28px 1fr 36px; } .tlist-head .col-dur { display:none; } }
+
+.trow {
+  display:grid; grid-template-columns:32px 1fr 52px 36px;
+  gap:8px; padding:8px 12px; border-radius:8px;
+  cursor:pointer; align-items:center;
+  transition:background .15s;
+}
+@media(max-width:640px) { .trow { grid-template-columns:28px 1fr 36px; padding:7px 10px; } .trow .col-dur { display:none; } }
+.trow:hover { background:var(--surface2); }
+.trow.playing { background:rgba(29,185,84,.08); }
+
+.trow-num { font-size:13px; color:var(--text3); text-align:center; }
+.trow.playing .trow-num { color:var(--green); }
+.trow-info { display:flex; align-items:center; gap:12px; min-width:0; }
+.trow-thumb {
+  width:40px; height:40px; border-radius:6px; flex-shrink:0;
+  overflow:hidden; display:flex; align-items:center; justify-content:center; font-size:18px;
+}
+.trow-thumb img { width:100%; height:100%; }
+.trow-text { min-width:0; }
+.trow-name { font-size:13px; font-weight:600; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.trow.playing .trow-name { color:var(--green); }
+.trow-artist { font-size:11px; color:var(--text2); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; margin-top:2px; }
+.col-dur { font-size:12px; color:var(--text3); text-align:right; }
+.heart-btn { background:none; border:none; font-size:15px; color:var(--text3); cursor:pointer; transition:color .15s; padding:4px; }
+.heart-btn:hover, .heart-btn.on { color:var(--green); }
+
+/* ─── EQ BARS ─── */
+@keyframes eq1 { 0%,100%{height:3px} 50%{height:13px} }
+@keyframes eq2 { 0%,100%{height:6px} 50%{height:3px} }
+@keyframes eq3 { 0%,100%{height:10px} 50%{height:4px} }
+.eq { display:flex; align-items:flex-end; gap:2px; height:14px; }
+.eq span { width:3px; background:var(--green); border-radius:2px; }
+.eq span:nth-child(1) { animation:eq1 .8s ease-in-out infinite; }
+.eq span:nth-child(2) { animation:eq2 1s ease-in-out infinite; }
+.eq span:nth-child(3) { animation:eq3 .7s ease-in-out infinite; }
+
+/* ─── LIKED PAGE ─── */
+.liked-head {
+  margin:0 24px 24px;
+  background:linear-gradient(135deg,#064018,#1a5c38);
+  border-radius:14px; padding:28px;
+  display:flex; align-items:center; gap:22px;
+}
+@media(max-width:640px) { .liked-head { margin:0 14px 18px; flex-direction:column; text-align:center; padding:20px; gap:14px; } }
+.liked-icon { width:90px; height:90px; border-radius:12px; background:var(--green); display:flex; align-items:center; justify-content:center; font-size:38px; flex-shrink:0; }
+.liked-info h2 { font-family:'Sora',sans-serif; font-size:22px; font-weight:800; margin-bottom:6px; }
+.liked-info p { font-size:13px; color:rgba(255,255,255,.7); margin-bottom:16px; }
+
+/* ─── GENRE GRID ─── */
+.genre-grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(140px,1fr)); gap:10px; }
+@media(max-width:640px) { .genre-grid { grid-template-columns:repeat(2,1fr); } }
+.genre-card {
+  border-radius:10px; padding:18px 14px; cursor:pointer; min-height:80px;
+  display:flex; align-items:flex-end; font-size:14px; font-weight:700;
+  position:relative; overflow:hidden; transition:transform .18s;
+}
+.genre-card:hover { transform:scale(1.03); }
+
+/* ─── LIBRARY LIST ─── */
+.lib-list { display:flex; flex-direction:column; gap:2px; }
+.lib-item {
+  display:flex; align-items:center; gap:14px;
+  padding:10px 12px; border-radius:8px; cursor:pointer;
+  transition:background .15s;
+}
+.lib-item:hover { background:var(--surface2); }
+.lib-thumb { width:50px; height:50px; border-radius:8px; flex-shrink:0; display:flex; align-items:center; justify-content:center; font-size:22px; }
+.lib-info { flex:1; min-width:0; }
+.lib-info h4 { font-size:14px; font-weight:600; margin-bottom:3px; }
+.lib-info p { font-size:12px; color:var(--text2); }
+.lib-arrow { color:var(--text3); font-size:12px; }
+
+/* ─── PLAYER BAR ─── */
+.bar {
+  grid-column:1/-1;
+  background:#111;
+  border-top:1px solid var(--border);
+  display:flex; align-items:center;
+  padding:0 20px; gap:14px;
+  height:var(--bar);
+  z-index:50;
+}
+.bar-info { display:flex; align-items:center; gap:12px; width:220px; flex-shrink:0; min-width:0; }
+@media(max-width:900px) { .bar-info { flex:1; width:auto; } }
+.bar-thumb {
+  width:52px; height:52px; border-radius:8px; flex-shrink:0;
+  overflow:hidden; display:flex; align-items:center; justify-content:center; font-size:22px;
+}
+.bar-thumb img { width:100%; height:100%; }
+.bar-meta { min-width:0; flex:1; }
+.bar-name { font-size:13px; font-weight:600; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.bar-artist { font-size:11px; color:var(--text2); margin-top:2px; }
+
+.bar-center { flex:1; display:flex; flex-direction:column; align-items:center; gap:6px; max-width:480px; }
+@media(max-width:900px) { .bar-center { display:none; } }
+.bar-controls { display:flex; align-items:center; gap:20px; }
+.bar-ctrl { background:none; border:none; color:var(--text2); font-size:14px; cursor:pointer; transition:color .15s, transform .1s; }
+.bar-ctrl:hover { color:var(--text); transform:scale(1.1); }
+.bar-play-btn {
+  width:36px; height:36px; border-radius:50%;
+  background:var(--text); border:none; color:#000; font-size:14px;
+  display:flex; align-items:center; justify-content:center;
+  cursor:pointer; transition:transform .1s;
+}
+.bar-play-btn:hover { transform:scale(1.06); }
+.bar-prog { display:flex; align-items:center; gap:8px; width:100%; }
+.bar-time { font-size:10px; color:var(--text3); width:32px; flex-shrink:0; }
+.bar-track { flex:1; height:4px; background:var(--surface3); border-radius:100px; overflow:hidden; cursor:pointer; position:relative; }
+.bar-fill { height:100%; background:var(--green); border-radius:100px; transition:width .2s linear; }
+
+.bar-right { display:flex; align-items:center; gap:10px; width:160px; justify-content:flex-end; flex-shrink:0; }
+@media(max-width:900px) { .bar-right { display:none; } }
+.vol-bar { width:70px; height:4px; background:var(--surface3); border-radius:100px; overflow:hidden; }
+.vol-fill { height:100%; width:60%; background:var(--text2); }
+
+.bar-mobile-play {
+  display:none; width:36px; height:36px; border-radius:50%;
+  background:var(--green); border:none; color:#000; font-size:14px;
+  align-items:center; justify-content:center; cursor:pointer; flex-shrink:0;
+}
+@media(max-width:900px) { .bar-mobile-play { display:flex; } }
+.bar-heart { background:none; border:none; font-size:15px; color:var(--text3); cursor:pointer; transition:color .15s; flex-shrink:0; }
+.bar-heart.on { color:var(--green); }
+
+/* ─── HAMBURGER + DRAWER ─── */
+.hamburger {
+  display:none;
+  background:none; border:none; color:var(--text);
+  font-size:22px; cursor:pointer; padding:4px 8px;
+  line-height:1; flex-shrink:0;
+}
+@media(max-width:900px) { .hamburger { display:flex; align-items:center; } }
+
+.drawer-overlay {
+  display:none;
+  position:fixed; inset:0; background:rgba(0,0,0,.7);
+  z-index:200; opacity:0; transition:opacity .25s ease;
+}
+.drawer-overlay.open { display:block; opacity:1; }
+
+.drawer {
+  position:fixed; top:0; left:0; bottom:0;
+  width:280px; background:var(--black);
+  z-index:210; transform:translateX(-100%);
+  transition:transform .28s cubic-bezier(.4,0,.2,1);
+  overflow-y:auto; padding:24px 20px;
+  border-right:1px solid var(--border);
+}
+.drawer.open { transform:translateX(0); }
+
+.drawer-close {
+  background:none; border:none; color:var(--text2);
+  font-size:22px; cursor:pointer; float:right; padding:2px 6px;
+  line-height:1; margin-bottom:8px;
+}
+.drawer-logo { display:flex; align-items:center; gap:10px; margin-bottom:28px; clear:both; }
+.drawer-logo-icon { width:32px; height:32px; border-radius:9px; background:var(--green); display:flex; align-items:center; justify-content:center; font-size:16px; }
+.drawer-logo-name { font-family:'Sora',sans-serif; font-size:17px; font-weight:800; }
+
+.drawer-nav { list-style:none; margin-bottom:24px; }
+.drawer-nav li button {
+  width:100%; display:flex; align-items:center; gap:12px;
+  padding:12px 14px; border-radius:8px; border:none; background:none;
+  color:var(--text2); font-size:14px; font-weight:600;
+  cursor:pointer; text-align:left; font-family:inherit;
+  transition:color .15s, background .15s;
+}
+.drawer-nav li button:hover { color:var(--text); background:var(--surface2); }
+.drawer-nav li button.active { color:var(--green); background:var(--surface2); }
+
+.drawer-divider { height:1px; background:var(--border); margin:0 0 18px; }
+.drawer-pl-label { font-size:10px; font-weight:700; text-transform:uppercase; letter-spacing:.1em; color:var(--text3); padding:0 4px 10px; }
+
+.drawer-pl-item {
+  display:flex; align-items:center; gap:12px;
+  padding:8px 6px; border-radius:6px; cursor:pointer;
+  border:none; background:none; width:100%; text-align:left;
+  color:var(--text); font-family:inherit; transition:background .15s;
+  margin-bottom:2px;
+}
+.drawer-pl-item:hover { background:var(--surface2); }
+.drawer-pl-thumb { width:42px; height:42px; border-radius:6px; flex-shrink:0; display:flex; align-items:center; justify-content:center; font-size:20px; }
+.drawer-pl-info h4 { font-size:13px; font-weight:600; margin-bottom:2px; }
+.drawer-pl-info p { font-size:11px; color:var(--text2); }
+
+/* ─── ANIMATIONS ─── */
+@keyframes fadeUp { from { opacity:0; transform:translateY(14px); } to { opacity:1; transform:translateY(0); } }
+.page { animation:fadeUp .35s cubic-bezier(.2,.8,.3,1) both; }
+</style>
+</head>
+<body>
+<div id="root"></div>
+<script type="text/babel">
+const { useState, useEffect, useRef, useMemo } = React;
+
+// Track thumbnails — colored gradient covers with initials (no broken URLs)
+function Cover({ title, color, size = 40 }) {
+  const initials = title.split(' ').slice(0,2).map(w=>w[0]).join('').toUpperCase();
+  return (
+    <div style={{
+      width:size, height:size, borderRadius: size > 80 ? 12 : 8,
+      background: color, display:'flex', alignItems:'center', justifyContent:'center',
+      fontSize: size > 80 ? 28 : size > 40 ? 18 : 14,
+      fontWeight:800, color:'rgba(0,0,0,0.6)', flexShrink:0, letterSpacing:-.5
+    }}>{initials}</div>
+  );
+}
+
+function EQ() {
+  return <div className="eq"><span style={{height:3}}></span><span style={{height:6}}></span><span style={{height:10}}></span></div>;
+}
+
+const COLORS = ['#1DB954','#2D9E6F','#22C55E','#16A34A','#15803D','#14532D',
+                '#FFB432','#F59E0B','#D97706','#B45309','#92400E','#78350F'];
+
+const TRACKS = [
+  {id:1,  title:'Jimmiki Kammal',       artist:'Vineeth Sreenivasan',   lang:'ml', dur:213},
+  {id:2,  title:'Manikya Malaraya',     artist:'K.S. Chithra',          lang:'ml', dur:241},
+  {id:3,  title:'Poomaram',             artist:'Kalidas Jayaram',        lang:'ml', dur:258},
+  {id:4,  title:'Malare',               artist:'Vijay Yesudas',          lang:'ml', dur:272},
+  {id:5,  title:'Enthanu Nee',          artist:'Haricharan',             lang:'ml', dur:234},
+  {id:6,  title:'Nenjukkul Peidhidum',  artist:'Hariharan',              lang:'ml', dur:247},
+  {id:7,  title:'Kannaana Kanney',      artist:'D. Imman & Sid Sriram',  lang:'ta', dur:264},
+  {id:8,  title:'Munbe Vaa',            artist:'S.P. Balasubrahmanyam',  lang:'ta', dur:291},
+  {id:9,  title:'Rowdy Baby',           artist:'Dhanush & Dhee',         lang:'ta', dur:198},
+  {id:10, title:'Vaseegara',            artist:'Bombay Jayashri',        lang:'ta', dur:303},
+  {id:11, title:'Unna Nenachu',         artist:'Yuvan Shankar Raja',     lang:'ta', dur:245},
+  {id:12, title:'Nenjame Nenjame',      artist:'Sathyaprakash',          lang:'ta', dur:276},
+].map((t,i) => ({ ...t, color: COLORS[i % COLORS.length] }));
+
+const PLAYLISTS = [
+  {id:'p1', name:'Kerala Vibes',    color:'#1DB954', songs:[0,1,2,3,4,5]},
+  {id:'p2', name:'Tamil Hits',      color:'#FFB432', songs:[6,7,8,9,10,11]},
+  {id:'p3', name:'Late Night Feel', color:'#2D9E6F', songs:[3,7,1,9,4,11]},
+];
+
+const GENRES = [
+  {name:'Malayalam', bg:'linear-gradient(135deg,#1DB954,#064018)'},
+  {name:'Tamil',     bg:'linear-gradient(135deg,#FFB432,#7A4700)'},
+  {name:'Devotional',bg:'linear-gradient(135deg,#E05252,#6A0000)'},
+  {name:'Film Songs',bg:'linear-gradient(135deg,#5B8DEF,#0A1F6A)'},
+  {name:'Melody',    bg:'linear-gradient(135deg,#9B59B6,#2C0A4A)'},
+  {name:'Folk',      bg:'linear-gradient(135deg,#E67E22,#5C2800)'},
+];
+
+function fmt(s) {
+  return Math.floor(s/60)+':'+(String(Math.floor(s%60)).padStart(2,'0'));
+}
+
+function App() {
+  const [page, setPage]     = useState('home');
+  const [idx, setIdx]       = useState(0);
+  const [playing, setPlay]  = useState(false);
+  const [elapsed, setEl]    = useState(0);
+  const [liked, setLiked]   = useState(new Set([0,3,6,9]));
+  const [search, setSearch] = useState('');
+  const [activePL, setPL]   = useState(null);
+  const [drawerOpen, setDrawer] = useState(false);
+  const timer = useRef(null);
+  const track = TRACKS[idx];
+
+  function navigate(p) { setPage(p); setDrawer(false); }
+
+  useEffect(() => {
+    clearInterval(timer.current);
+    if (playing) {
+      timer.current = setInterval(() => {
+        setEl(p => {
+          if (p >= track.dur) { setIdx(i=>(i+1)%TRACKS.length); return 0; }
+          return p+1;
+        });
+      }, 1000);
+    }
+    return () => clearInterval(timer.current);
+  }, [playing, idx]);
+
+  const pick = i => { setIdx(i); setEl(0); setPlay(true); };
+  const next = () => { setIdx(i=>(i+1)%TRACKS.length); setEl(0); };
+  const prev = () => { setIdx(i=>(i-1+TRACKS.length)%TRACKS.length); setEl(0); };
+  const toggleLike = i => setLiked(s => { const n=new Set(s); n.has(i)?n.delete(i):n.add(i); return n; });
+  const seek = e => { const r=e.currentTarget.getBoundingClientRect(); setEl(Math.floor(((e.clientX-r.left)/r.width)*track.dur)); };
+
+  const pct = (elapsed/track.dur)*100;
+  const likedTracks = TRACKS.filter((_,i)=>liked.has(i));
+  const filtered = useMemo(()=> search ? TRACKS.filter(t=>t.title.toLowerCase().includes(search.toLowerCase())||t.artist.toLowerCase().includes(search.toLowerCase())) : TRACKS, [search]);
+
+  const pages = [
+    {key:'home',    label:'Home'},
+    {key:'search',  label:'Search'},
+    {key:'library', label:'Library'},
+    {key:'liked',   label:'Liked Songs'},
+  ];
+
+  function TrackRow({t, i, trackIdx}) {
+    const isPlaying = trackIdx === idx;
+    return (
+      <div className={'trow'+(isPlaying?' playing':'')} onClick={()=>pick(trackIdx)}>
+        <div className="trow-num">
+          {isPlaying && playing ? <EQ/> : <span>{i+1}</span>}
+        </div>
+        <div className="trow-info">
+          <div className="trow-thumb"><Cover title={t.title} color={t.color} size={40}/></div>
+          <div className="trow-text">
+            <div className="trow-name">{t.title}</div>
+            <div className="trow-artist">{t.artist}</div>
+          </div>
+        </div>
+        <div className="col-dur">{fmt(t.dur)}</div>
+        <button className={'heart-btn'+(liked.has(trackIdx)?' on':'')} onClick={e=>{e.stopPropagation();toggleLike(trackIdx);}}>♥</button>
+      </div>
+    );
+  }
+
+  return (
+    <div className="root">
+
+      {/* ── DRAWER OVERLAY ── */}
+      <div className={"drawer-overlay"+(drawerOpen?' open':'')} onClick={()=>setDrawer(false)}/>
+
+      {/* ── SLIDE-IN DRAWER (mobile) ── */}
+      <div className={"drawer"+(drawerOpen?' open':'')}>
+        <button className="drawer-close" onClick={()=>setDrawer(false)}>✕</button>
+        <div className="drawer-logo">
+          <div className="drawer-logo-icon">🎵</div>
+          <span className="drawer-logo-name">Raagam</span>
+        </div>
+        <ul className="drawer-nav">
+          {pages.map(p => (
+            <li key={p.key}>
+              <button className={page===p.key?'active':''} onClick={()=>navigate(p.key)}>
+                {p.label}
+              </button>
+            </li>
+          ))}
+        </ul>
+        <div className="drawer-divider"/>
+        <div className="drawer-pl-label">Playlists</div>
+        {PLAYLISTS.map(pl => (
+          <button key={pl.id} className="drawer-pl-item" onClick={()=>{setPL(pl);navigate('playlist');}}>
+            <div className="drawer-pl-thumb" style={{background:pl.color}}>🎵</div>
+            <div className="drawer-pl-info">
+              <h4>{pl.name}</h4>
+              <p>{pl.songs.length} songs</p>
+            </div>
+          </button>
+        ))}
+      </div>
+
+      {/* ── SIDEBAR (desktop) ── */}
+      <aside className="sidebar">
+        <div className="sb-top">
+          <div className="sb-logo">
+            <div className="sb-logo-icon">🎵</div>
+            <span className="sb-logo-name">Raagam</span>
+          </div>
+          <ul className="sb-nav">
+            {pages.map(p => (
+              <li key={p.key}>
+                <button className={page===p.key?'active':''} onClick={()=>setPage(p.key)}>
+                  <span className="sb-nav-dot"></span>
+                  {p.label}
+                </button>
+              </li>
+            ))}
+          </ul>
+        </div>
+        <div className="sb-divider"/>
+        <div className="sb-playlists">
+          <div className="sb-pl-label">Playlists</div>
+          {PLAYLISTS.map(pl => (
+            <button key={pl.id} className="sb-pl-item" onClick={()=>{setPL(pl);setPage('playlist');}}>
+              <div className="sb-pl-thumb" style={{background:pl.color}}>🎵</div>
+              <div className="sb-pl-info">
+                <h4>{pl.name}</h4>
+                <p>{pl.songs.length} songs</p>
+              </div>
+            </button>
+          ))}
+        </div>
+      </aside>
+
+      {/* ── MAIN ── */}
+      <main className="main">
+
+        {/* HOME */}
+        {page==='home' && (
+          <div className="page">
+            <div className="topbar">
+              <div style={{display:'flex',alignItems:'center',gap:12}}>
+                <button className="hamburger" onClick={()=>setDrawer(true)}>☰</button>
+                <div className="topbar-title">Good evening 🌙</div>
+              </div>
+              <div className="search-wrap">
+                <span className="search-icon">🔍</span>
+                <input className="search-input" placeholder="Quick search..." value={search}
+                  onChange={e=>{setSearch(e.target.value); if(e.target.value) setPage('search');}}/>
+              </div>
+            </div>
+
+            <div className="hero" onClick={()=>pick(0)}>
+              <div className="hero-bg"/>
+              <div className="hero-content">
+                <div className="hero-tag">Featured Playlist</div>
+                <div className="hero-title">Kerala Classics</div>
+                <div className="hero-sub">The best of Malayalam film music</div>
+                <button className="hero-play" onClick={e=>{e.stopPropagation();pick(0);}}>▶ Play Now</button>
+              </div>
+            </div>
+
+            <div className="section">
+              <div className="section-head"><span className="section-title">Malayalam Hits</span><button className="section-see">See all</button></div>
+              <div className="cards">
+                {TRACKS.filter(t=>t.lang==='ml').map((t,i)=>{
+                  const gi = TRACKS.indexOf(t);
+                  return (
+                    <div key={t.id} className={'tcard'+(gi===idx?' playing':'')} onClick={()=>pick(gi)}>
+                      <div className="tcard-img">
+                        <Cover title={t.title} color={t.color} size={150}/>
+                        <div className="tcard-overlay">
+                          <button className="tcard-play-btn" onClick={e=>{e.stopPropagation();pick(gi);}}>
+                            {gi===idx&&playing?'⏸':'▶'}
+                          </button>
+                        </div>
+                      </div>
+                      <div className="tcard-name">{t.title}</div>
+                      <div className="tcard-artist">{t.artist}</div>
+                      <span className="tcard-badge badge-ml">Malayalam</span>
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+
+            <div className="section">
+              <div className="section-head"><span className="section-title">Tamil Hits</span><button className="section-see">See all</button></div>
+              <div className="cards">
+                {TRACKS.filter(t=>t.lang==='ta').map((t,i)=>{
+                  const gi = TRACKS.indexOf(t);
+                  return (
+                    <div key={t.id} className={'tcard'+(gi===idx?' playing':'')} onClick={()=>pick(gi)}>
+                      <div className="tcard-img">
+                        <Cover title={t.title} color={t.color} size={150}/>
+                        <div className="tcard-overlay">
+                          <button className="tcard-play-btn" onClick={e=>{e.stopPropagation();pick(gi);}}>
+                            {gi===idx&&playing?'⏸':'▶'}
+                          </button>
+                        </div>
+                      </div>
+                      <div className="tcard-name">{t.title}</div>
+                      <div className="tcard-artist">{t.artist}</div>
+                      <span className="tcard-badge badge-ta">Tamil</span>
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+          </div>
+        )}
+
+        {/* SEARCH */}
+        {page==='search' && (
+          <div className="page">
+            <div className="topbar"><div style={{display:"flex",alignItems:"center",gap:12}}><button className="hamburger" onClick={()=>setDrawer(true)}>☰</button><span className="topbar-title">Search</span></div></div>
+            <div className="section">
+              <div className="search-wrap" style={{marginBottom:22,display:'block'}}>
+                <span className="search-icon" style={{top:13}}>🔍</span>
+                <input className="search-input" placeholder="Artists, songs..." value={search}
+                  onChange={e=>setSearch(e.target.value)} autoFocus
+                  style={{width:'100%',borderRadius:10,padding:'12px 16px 12px 36px',fontSize:14}}/>
+              </div>
+              {search ? (
+                <React.Fragment>
+                  <div className="section-head">
+                    <span className="section-title">Results for "{search}"</span>
+                    <span style={{fontSize:12,color:'var(--text3)'}}>{filtered.length} found</span>
+                  </div>
+                  <div className="tlist-head"><span>#</span><span>Title</span><span className="col-dur">Time</span><span></span></div>
+                  {filtered.map((t,i) => <TrackRow key={t.id} t={t} i={i} trackIdx={TRACKS.indexOf(t)}/>)}
+                  {filtered.length===0 && <div style={{textAlign:'center',padding:'50px 20px',color:'var(--text3)'}}>No results for "{search}"</div>}
+                </React.Fragment>
+              ) : (
+                <React.Fragment>
+                  <div className="section-head"><span className="section-title">Browse genres</span></div>
+                  <div className="genre-grid">
+                    {GENRES.map(g=>(
+                      <div key={g.name} className="genre-card" style={{background:g.bg}}>
+                        <span>{g.name}</span>
+                      </div>
+                    ))}
+                  </div>
+                </React.Fragment>
+              )}
+            </div>
+          </div>
+        )}
+
+        {/* LIBRARY */}
+        {page==='library' && (
+          <div className="page">
+            <div className="topbar"><div style={{display:"flex",alignItems:"center",gap:12}}><button className="hamburger" onClick={()=>setDrawer(true)}>☰</button><span className="topbar-title">Your Library</span></div></div>
+            <div className="section">
+              <div className="section-head"><span className="section-title">Playlists</span></div>
+              <div className="lib-list">
+                {PLAYLISTS.map(pl=>(
+                  <div key={pl.id} className="lib-item" onClick={()=>{setPL(pl);setPage('playlist');}}>
+                    <div className="lib-thumb" style={{background:pl.color}}>🎵</div>
+                    <div className="lib-info"><h4>{pl.name}</h4><p>Playlist · {pl.songs.length} songs</p></div>
+                    <span className="lib-arrow">▶</span>
+                  </div>
+                ))}
+              </div>
+              <div className="section-head" style={{marginTop:28}}><span className="section-title">All Songs</span></div>
+              <div className="tlist-head"><span>#</span><span>Title</span><span className="col-dur">Time</span><span></span></div>
+              {TRACKS.map((t,i) => <TrackRow key={t.id} t={t} i={i} trackIdx={i}/>)}
+            </div>
+          </div>
+        )}
+
+        {/* PLAYLIST */}
+        {page==='playlist' && activePL && (
+          <div className="page">
+            <div className="topbar">
+              <div style={{display:"flex",alignItems:"center",gap:12}}>
+                <button className="hamburger" onClick={()=>setDrawer(true)}>☰</button>
+                <button style={{background:'none',border:'none',color:'var(--text2)',fontSize:13,cursor:'pointer',fontWeight:600}} onClick={()=>setPage('library')}>← Back</button>
+              </div>
+            </div>
+            <div className="liked-head">
+              <div className="liked-icon" style={{background:activePL.color}}>🎵</div>
+              <div className="liked-info">
+                <h2>{activePL.name}</h2>
+                <p>{activePL.songs.length} songs</p>
+                <button className="hero-play" onClick={()=>pick(activePL.songs[0])}>▶ Play all</button>
+              </div>
+            </div>
+            <div className="section">
+              <div className="tlist-head"><span>#</span><span>Title</span><span className="col-dur">Time</span><span></span></div>
+              {activePL.songs.map((si,i)=><TrackRow key={si} t={TRACKS[si]} i={i} trackIdx={si}/>)}
+            </div>
+          </div>
+        )}
+
+        {/* LIKED */}
+        {page==='liked' && (
+          <div className="page">
+            <div className="topbar"><div style={{display:"flex",alignItems:"center",gap:12}}><button className="hamburger" onClick={()=>setDrawer(true)}>☰</button><span className="topbar-title">Liked Songs</span></div></div>
+            <div className="liked-head">
+              <div className="liked-icon">♥</div>
+              <div className="liked-info">
+                <h2>Liked Songs</h2>
+                <p>{likedTracks.length} songs you love</p>
+                {likedTracks.length>0 && <button className="hero-play" onClick={()=>pick(TRACKS.indexOf(likedTracks[0]))}>▶ Play all</button>}
+              </div>
+            </div>
+            <div className="section">
+              {likedTracks.length===0
+                ? <div style={{textAlign:'center',padding:'50px',color:'var(--text3)'}}>
+                    <div style={{fontSize:40,marginBottom:14}}>♡</div>
+                    <p>Tap ♥ on any song to save it here</p>
+                  </div>
+                : <React.Fragment>
+                    <div className="tlist-head"><span>#</span><span>Title</span><span className="col-dur">Time</span><span></span></div>
+                    {likedTracks.map((t,i)=><TrackRow key={t.id} t={t} i={i} trackIdx={TRACKS.indexOf(t)}/>)}
+                  </React.Fragment>
+              }
+            </div>
+          </div>
+        )}
+      </main>
+
+      {/* ── PLAYER BAR ── */}
+      <div className="bar">
+        <div className="bar-info">
+          <div className="bar-thumb"><Cover title={track.title} color={track.color} size={52}/></div>
+          <div className="bar-meta">
+            <div className="bar-name">{track.title}</div>
+            <div className="bar-artist">{track.artist}</div>
+          </div>
+          <button className={'bar-heart'+(liked.has(idx)?' on':'')} onClick={()=>toggleLike(idx)}>♥</button>
+        </div>
+
+        <div className="bar-center">
+          <div className="bar-controls">
+            <button className="bar-ctrl" onClick={prev}>⏮</button>
+            <button className="bar-play-btn" onClick={()=>setPlay(p=>!p)}>{playing?'⏸':'▶'}</button>
+            <button className="bar-ctrl" onClick={next}>⏭</button>
+          </div>
+          <div className="bar-prog">
+            <span className="bar-time">{fmt(elapsed)}</span>
+            <div className="bar-track" onClick={seek}><div className="bar-fill" style={{width:pct+'%'}}></div></div>
+            <span className="bar-time">{fmt(track.dur)}</span>
+          </div>
+        </div>
+
+        <button className="bar-mobile-play" onClick={()=>setPlay(p=>!p)}>{playing?'⏸':'▶'}</button>
+
+        <div className="bar-right">
+          <span style={{fontSize:13,color:'var(--text3)'}}>🔊</span>
+          <div className="vol-bar"><div className="vol-fill"></div></div>
+        </div>
+      </div>
+
+    </div>
+  );
+}
+
+ReactDOM.createRoot(document.getElementById('root')).render(<App/>);
+</script>
+</body>
+</html>
